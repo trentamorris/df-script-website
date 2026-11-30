@@ -346,7 +346,7 @@ export function Sidebar({
                                 if (onSelectOp) {
                                   onSelectOp(op);
                                 } else {
-                                  const url = `/docs/${activeVersion}/${qualifiedPath}`;
+                                  const url = `/docs/${qualifiedPath}`;
                                   window.history.pushState ? window.history.pushState({}, "", url) : (window.location.pathname = url);
                                   window.dispatchEvent(new Event("popstate"));
                                 }

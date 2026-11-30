@@ -1,17 +1,42 @@
 import React from "react";
 import type { DocsVersion } from "../types";
-const DOCS_PATTERN = /^\/docs\/([^\/]+)\/(.+)$/;
+const DOCS_PATTERN = /^\/docs\/(.+)$/;
+const VERSIONED_DOCS_PATTERN = /^\/docs\/(latest|\d+\.\d+\.\d+)\/(.+)$/;
+
+const DEFAULT_VERSION: DocsVersion = "v2.5.0";
+
+function getUrlVersion(): DocsVersion {
+  const v = new URLSearchParams(window.location.search).get("v");
+  return (v as DocsVersion) || DEFAULT_VERSION;
+}
 
 export function useRouter() {
   const [path, setPath] = React.useState(() => window.location.pathname);
-  const docsMatch = path.match(DOCS_PATTERN);
-  const [activeVersion, setActiveVersion] = React.useState<DocsVersion>(
-    () => (docsMatch ? (docsMatch[1] as DocsVersion) : "")
+  const versionedMatch = path.match(VERSIONED_DOCS_PATTERN);
+  const docsMatch = versionedMatch ? null : path.match(DOCS_PATTERN);
+  const [activeVersion, setActiveVersion] = React.useState<DocsVersion>(() =>
+    versionedMatch ? (versionedMatch[1] as DocsVersion) : getUrlVersion()
   );
+
+  // Redirect legacy /docs/{version}/{op} URLs to clean /docs/{op} (preserving ?v= only for non-latest versions)
+  React.useEffect(() => {
+    if (!versionedMatch) return;
+    const [, urlVersion, opPath] = versionedMatch;
+    const query = urlVersion && urlVersion !== "latest" ? `?v=${encodeURIComponent(urlVersion)}` : "";
+    const cleanPath = `/docs/${opPath}`;
+    window.history.replaceState({}, "", cleanPath + query);
+    setPath(cleanPath);
+    if (urlVersion !== "latest") {
+      setActiveVersion(urlVersion as DocsVersion);
+    }
+  }, [path]);
 
   // Listen for browser back/forward navigation
   React.useEffect(() => {
-    const onPopState = () => setPath(window.location.pathname);
+    const onPopState = () => {
+      setPath(window.location.pathname);
+      setActiveVersion(getUrlVersion());
+    };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
@@ -27,42 +52,60 @@ export function useRouter() {
       const newPath = url.pathname + url.search;
       window.history.pushState({}, "", newPath);
       setPath(url.pathname);
+      setActiveVersion((url.searchParams.get("v") as DocsVersion) || "");
     };
     document.addEventListener("click", onLinkClick);
     return () => document.removeEventListener("click", onLinkClick);
   }, []);
 
-  // Sync activeVersion from URL when navigating directly to /docs/{version}/...
+  // Keep <link rel="canonical"> in sync with the clean unversioned URL
   React.useEffect(() => {
-    if (!docsMatch) return;
-    const urlVersion = docsMatch[1] as DocsVersion;
-    if (urlVersion !== activeVersion) setActiveVersion(urlVersion);
+    const canonical = document.querySelector('link[rel="canonical"]');
+    if (!canonical) return;
+    const cleanPath = path === "/" ? "/" : path.replace(/\/+$/, "");
+    canonical.setAttribute("href", `https://df-script.js.org${cleanPath}`);
   }, [path]);
+
+  /** Update the browser URL and canonical tag without triggering a React re-render. */
+  const syncUrl = (newPath: string, replace = true) => {
+    if (replace) {
+      window.history.replaceState({}, "", newPath);
+    } else {
+      window.history.pushState({}, "", newPath);
+    }
+    const canonical = document.querySelector('link[rel="canonical"]');
+    if (canonical) {
+      const [pathname] = newPath.split("?");
+      const cleanPath = pathname === "/" ? "/" : pathname.replace(/\/+$/, "");
+      canonical.setAttribute("href", `https://df-script.js.org${cleanPath}`);
+    }
+  };
 
   /** Navigate to any path, updating the browser URL and reactive path state. */
   const navigate = (newPath: string) => {
     window.history.pushState({}, "", newPath);
-    setPath(newPath);
+    const [pathname] = newPath.split("?");
+    setPath(pathname);
   };
 
   /**
-   * Switch the active documentation version.
-   * If the user is currently viewing a /docs/ page, the URL is rewritten
-   * to keep the active operation path in sync with the new version.
+   * Switch the active documentation version in state without modifying the clean URL.
    */
   const setVersion = (version: DocsVersion) => {
     setActiveVersion(version);
-    if (docsMatch) {
-      navigate(`/docs/${version}/${docsMatch[2]}`);
-    }
   };
 
-  const isDocs = !!docsMatch;
-  const activeOpName = docsMatch ? decodeURIComponent(docsMatch[2]) : "";
+  const isDocs = !!docsMatch || !!versionedMatch;
+  const activeOpName = docsMatch
+    ? decodeURIComponent(docsMatch[1])
+    : versionedMatch
+      ? decodeURIComponent(versionedMatch[2])
+      : "";
 
   return {
     path,
     navigate,
+    syncUrl,
     activeVersion,
     setVersion,
     isDocs,

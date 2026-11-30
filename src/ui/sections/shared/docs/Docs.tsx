@@ -229,11 +229,20 @@ export function Docs({ op, activeVersion, typesMap = {} }: DocsProps) {
 
       {/* Examples */}
       {op.examples && op.examples.length > 0 && (
-        <section id="examples" className="flex flex-col gap-3 scroll-mt-6">
+        <section id="examples" className="flex flex-col gap-4 scroll-mt-6">
           <h2 className="text-xs font-semibold tracking-widest text-[#ffffff] uppercase font-outfit">
             Examples
           </h2>
-          <CodeBlock code={combinedExamples} className="text-[#dcdcdc] whitespace-pre" />
+          {op.examples.map((ex: any, exIdx: number) => {
+            const steps = Array.isArray(ex) ? ex : [ex];
+            const combined = steps
+              .map((step: any) => {
+                if (typeof step !== "object" || step === null) return String(step);
+                return step.output ? `${step.code}\n/*\n${step.output}\n*/` : step.code;
+              })
+              .join("\n\n");
+            return <CodeBlock key={exIdx} code={combined} format={false} className="text-[#dcdcdc] whitespace-pre" />;
+          })}
         </section>
       )}
     </ArticleCanvas>

@@ -1,22 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { BASE_URL, loadOperations } from "./docs-utils.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-const BASE_URL = "https://df-script.js.org";
-const DOCS_JSON_PATH = path.resolve(__dirname, "../public/docs.json");
 const SITEMAP_PATH = path.resolve(__dirname, "../public/sitemap.xml");
-
-function getQualifiedPath(op) {
-  const cat = op.category || "";
-  let name = op.propertyAccess || op.name || "";
-  if (cat === "ColumnExpression" && op.accessor) {
-    name = `${op.accessor}.${name}`;
-  }
-  return `${cat}/${name}`;
-}
 
 function generateSitemap() {
   const staticRoutes = [
@@ -30,34 +19,12 @@ function generateSitemap() {
     { loc: "/docs.json", priority: "0.8", changefreq: "weekly" },
   ];
 
-  const opRoutes = [];
-
-  if (fs.existsSync(DOCS_JSON_PATH)) {
-    try {
-      const raw = fs.readFileSync(DOCS_JSON_PATH, "utf-8");
-      const data = JSON.parse(raw);
-
-      function traverse(obj) {
-        if (!obj || typeof obj !== "object") return;
-        if (obj.category && (obj.propertyAccess || obj.name)) {
-          const qualified = getQualifiedPath(obj);
-          opRoutes.push({
-            loc: `/docs/latest/${qualified}`,
-            priority: "0.7",
-            changefreq: "weekly",
-          });
-          return;
-        }
-        for (const key of Object.keys(obj)) {
-          traverse(obj[key]);
-        }
-      }
-
-      traverse(data);
-    } catch (err) {
-      console.warn("Could not read docs.json for sitemap:", err);
-    }
-  }
+  const ops = loadOperations();
+  const opRoutes = ops.map((op) => ({
+    loc: `/docs/${op.qualified}`,
+    priority: "0.7",
+    changefreq: "weekly",
+  }));
 
   const allRoutes = [...staticRoutes, ...opRoutes];
   const lastmod = new Date().toISOString().split("T")[0];
@@ -78,7 +45,7 @@ ${allRoutes
 `;
 
   fs.writeFileSync(SITEMAP_PATH, xml.trim() + "\n", "utf-8");
-  console.log(`Generated sitemap.xml with ${allRoutes.length} URLs at ${SITEMAP_PATH}`);
+  console.log(`Generated sitemap.xml with ${allRoutes.length} URLs (${opRoutes.length} docs) at ${SITEMAP_PATH}`);
 }
 
 generateSitemap();

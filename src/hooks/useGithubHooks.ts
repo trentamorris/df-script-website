@@ -140,20 +140,9 @@ export function useGithubDocs(activeVersion: DocsVersion) {
       setOperationsIndex(mappedList);
     };
 
-    const fetchUrl =
-      activeVersion === "v2.4.0"
-        ? `/docs.json?t=${Date.now()}`
-        : `${GITHUB_RAW_BASE_URL}/${activeVersion}/docs.json?t=${Date.now()}`;
-
-    fetch(fetchUrl)
+    fetch(`/docs.json?t=${Date.now()}`)
       .then((r) => {
         if (!r.ok) {
-          if (activeVersion !== "v2.4.0") {
-            return fetch(`/docs.json?t=${Date.now()}`).then((fallbackRes) => {
-              if (!fallbackRes.ok) throw new Error(`HTTP error! status: ${fallbackRes.status}`);
-              return fallbackRes.json();
-            });
-          }
           throw new Error(`HTTP error! status: ${r.status}`);
         }
         return r.json();
