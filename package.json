@@ -8,7 +8,8 @@
     "generate-sitemap": "node scripts/generate-sitemap.js",
     "build": "npm run generate-sitemap && tsc && vite build && node scripts/prerender-docs.js",
     "deploy": "npx vercel@56.3.2 deploy --prod --yes && npx vercel@56.3.2 alias set $(npx vercel@56.3.2 ls website --prod -t 1 | grep -o 'https://[^ ]*' | head -1) df-script.js.org",
-    "deploy-preview": "npx vercel@56.3.2"
+    "deploy-preview": "npx vercel@56.3.2",
+    "indexnow": "node scripts/submit-indexnow.js"
   },
   "dependencies": {
     "@df-script/notebook": "^0.1.3",
