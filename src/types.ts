@@ -7,7 +7,7 @@ export interface OperationParam {
   children?: OperationParam[];
 }
 
-export type DocsVersion = "v2.4.0" | (string & {});
+export type DocsVersion = "v2.6.0" | (string & {});
 
 export interface TypeTreeNode {
   type: string;
@@ -28,6 +28,12 @@ export interface TypeDefinitionItem {
   properties?: Record<string, TypeTreeNode>;
 }
 
+export interface TestSuiteInfo {
+  githubUrl: string;
+  count: number;
+  cases?: string[];
+}
+
 export interface OperationItem {
   callExpression: string;
   propertyAccess: string;
@@ -44,6 +50,8 @@ export interface OperationItem {
   signatureDetailed?: string;
   filePath: string;
   lineStart?: number;
+  githubUrl?: string;
   typeTree?: Record<string, TypeTreeNode>;
+  tests?: Record<string, TestSuiteInfo>;
   name?: string; // backwards compatibility alias if referenced
 }

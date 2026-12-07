@@ -3,7 +3,7 @@ import type { DocsVersion } from "../types";
 const DOCS_PATTERN = /^\/docs\/(.+)$/;
 const VERSIONED_DOCS_PATTERN = /^\/docs\/(latest|\d+\.\d+\.\d+)\/(.+)$/;
 
-const DEFAULT_VERSION: DocsVersion = "v2.5.0";
+const DEFAULT_VERSION: DocsVersion = "v2.6.0";
 
 function getUrlVersion(): DocsVersion {
   const v = new URLSearchParams(window.location.search).get("v");

@@ -45,13 +45,15 @@ export function ThreadTreeItem<T = unknown>({
     if (!hasChildren || !containerRef.current) return;
 
     const containerRect = containerRef.current.getBoundingClientRect();
-    const spineX = 16; // Center line of parent avatar (32px / 2 = 16px)
+    // Center line of the parent avatar: 16px for the 32px top-level avatar, 12px for 24px nested ones.
+    let spineX = isTopLevel ? 16 : 12;
 
     // Start 4px below parent avatar circle
     let startY = 36;
     if (avatarRef.current) {
       const avatarRect = avatarRef.current.getBoundingClientRect();
       startY = avatarRect.bottom - containerRect.top + 4;
+      spineX = avatarRect.left - containerRect.left + avatarRect.width / 2;
     }
 
     if (!isExpanded) {
@@ -103,7 +105,7 @@ export function ThreadTreeItem<T = unknown>({
     }
 
     setFullPath(path);
-  }, [hasChildren, children, isExpanded]);
+  }, [hasChildren, children, isExpanded, isTopLevel]);
 
   React.useLayoutEffect(() => {
     updateSvgPath();

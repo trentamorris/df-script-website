@@ -119,7 +119,9 @@ export function useGithubDocs(activeVersion: DocsVersion) {
               signatureDetailed: info.signatureDetailed,
               filePath: info.filePath || "",
               lineStart: info.lineStart,
-              typeTree: info.typeTree
+              githubUrl: info.githubUrl,
+              typeTree: info.typeTree,
+              tests: info.tests
             });
           }
         };
@@ -203,6 +205,18 @@ export function useGithubDonations() {
 }
 
 /**
+ * Flattens README collapsibles into always-visible content and removes per-method
+ * links to the docs site: `<details>`/`<summary>` wrappers are dropped, and
+ * `[**`name`**](https://df-script.js.org/docs/...)` becomes `**`name`**`.
+ */
+function flattenReadme(readme: string): string {
+  return readme
+    .replace(/<details>\s*<summary>[\s\S]*?<\/summary>/gi, "")
+    .replace(/<\/details>/gi, "")
+    .replace(/\[(\*\*`[^`]+`\*\*)\]\(https:\/\/df-script\.js\.org\/docs\/[^)]*\)/g, "$1");
+}
+
+/**
  * Dynamically fetches and extracts a specific section from the repository README on GitHub.
  * No hardcoded fallback text is stored or returned.
  */
@@ -223,8 +237,9 @@ export function useGithubReadme(sectionTitle?: string) {
         }
         return res.text();
       })
-      .then((fullReadme) => {
+      .then((rawReadme) => {
         if (isCancelled) return;
+        const fullReadme = flattenReadme(rawReadme);
 
         if (!sectionTitle) {
           // Cleanly remove shields.io / badge links (e.g. [![...](https://img.shields.io/...)](...))

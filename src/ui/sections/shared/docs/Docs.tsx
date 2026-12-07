@@ -1,9 +1,160 @@
 import React from "react";
-import type { TypeDefinitionItem, TypeTreeNode } from "../../../../types";
+import type { TestSuiteInfo, TypeDefinitionItem, TypeTreeNode } from "../../../../types";
 import { GITHUB_REPO_URL } from "../../../../constants";
 import { CodeBlock, ArticleCanvas, ThreadTree } from "../../../elements";
+import { formatExampleCode } from "../../../../utils/codeFormatter";
+import { useLayout } from "../../../../hooks/useLayout";
 import type { ArticleNavSection, ThreadTreeNode } from "../../../elements";
 import type { DocsProps } from "./types";
+
+function combineSteps(steps: any[], formattedCodes?: string[]): string {
+  return steps
+    .map((step: any, idx: number) => {
+      if (typeof step !== "object" || step === null) return String(step);
+      const code = formattedCodes ? formattedCodes[idx] : step.code;
+      return step.output ? `${code}\n/*\n${step.output}\n*/` : code;
+    })
+    .join("\n\n");
+}
+
+function ExampleCodeBlock({ example }: { example: any }) {
+  const steps = React.useMemo(() => (Array.isArray(example) ? example : [example]), [example]);
+  const [combined, setCombined] = React.useState<string>(() => combineSteps(steps));
+
+  React.useEffect(() => {
+    let cancelled = false;
+    Promise.all(
+      steps.map((step: any) =>
+        typeof step === "object" && step !== null && step.code
+          ? formatExampleCode(step.code)
+          : Promise.resolve(String(step))
+      )
+    ).then((formattedCodes) => {
+      if (!cancelled) {
+        setCombined(combineSteps(steps, formattedCodes));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [steps]);
+
+  return <CodeBlock code={combined} format={false} className="text-[#dcdcdc] whitespace-pre" />;
+}
+
+const TEST_TABS = [
+  { key: "test", label: "Runtime Tests", subtitle: "Unit & edge-case suite" },
+  { key: "test-d", label: "Type Tests", subtitle: "Compile-time type checks" },
+  { key: "bench", label: "Benchmarks", subtitle: "Performance comparisons" },
+] as const;
+
+const RESOURCE_CARD_CLASS =
+  "group flex flex-col justify-between gap-2.5 p-4 min-h-[84px] rounded-xl bg-surface hover:bg-white/10 transition-colors";
+
+interface ResourceCardData {
+  key: string;
+  href: string;
+  title: string;
+  arrow: string;
+  external: boolean;
+  body: React.ReactNode;
+}
+
+function _buildResourceCards(
+  tests: Record<string, TestSuiteInfo> | undefined,
+  githubUrl: string | undefined,
+  isMobile: boolean
+): ResourceCardData[] {
+  const cards: ResourceCardData[] = [];
+
+  for (let i = 0; i < TEST_TABS.length; i++) {
+    const tab = TEST_TABS[i];
+    const suite = tests?.[tab.key];
+    if (!suite || suite.count <= 0) continue;
+    cards.push({
+      key: tab.key,
+      href: suite.githubUrl,
+      title: tab.label,
+      arrow: "↗",
+      external: true,
+      body: (
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="font-mono text-lg font-semibold text-white">
+            {suite.count}{" "}
+            <span className="text-[11px] font-normal text-zinc-400">{suite.count === 1 ? "case" : "cases"}</span>
+          </span>
+          <span className="text-[11px] text-zinc-500">{tab.subtitle}</span>
+        </div>
+      ),
+    });
+  }
+
+  if (githubUrl) {
+    cards.push({
+      key: "source",
+      href: githubUrl,
+      title: "View Source",
+      arrow: "↗",
+      external: true,
+      body: <span className="text-[11px] text-zinc-500">Inspect implementation on GitHub</span>,
+    });
+  }
+
+  if (!isMobile) {
+    cards.push({
+      key: "notebook",
+      href: "/notebook",
+      title: "Interactive Notebook",
+      arrow: "→",
+      external: false,
+      body: <span className="text-[11px] text-zinc-500">Run df-script live in your browser</span>,
+    });
+  }
+
+  return cards;
+}
+
+function ResourcesSection({
+  tests,
+  githubUrl,
+  isMobile,
+}: {
+  tests?: Record<string, TestSuiteInfo>;
+  githubUrl?: string;
+  isMobile: boolean;
+}) {
+  const cards = _buildResourceCards(tests, githubUrl, isMobile);
+  if (cards.length === 0) return null;
+
+  const lastIdx = cards.length - 1;
+  const stretchLast = !isMobile && cards.length % 2 === 1;
+
+  return (
+    <section id="resources" className="flex flex-col gap-3 scroll-mt-6">
+      <h2 className="text-xs font-semibold tracking-widest text-[#ffffff] uppercase font-outfit">
+        Resources
+      </h2>
+      <div className={`grid gap-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
+        {cards.map((card, idx) => (
+          <a
+            key={card.key}
+            href={card.href}
+            {...(card.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+            className={`${RESOURCE_CARD_CLASS}${stretchLast && idx === lastIdx ? " col-span-2" : ""}`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-zinc-200 group-hover:text-white transition-colors">
+                {card.title}
+              </span>
+              <span className="text-xs text-zinc-500 group-hover:text-zinc-300 transition-colors">{card.arrow}</span>
+            </div>
+            {card.body}
+          </a>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 const getTypeBadgeClass = (typeStr: string): string => {
   const name = typeStr.toLowerCase();
@@ -87,6 +238,7 @@ function _buildTypeThreadNodes(
 }
 
 export function Docs({ op, activeVersion, typesMap = {} }: DocsProps) {
+  const { isMobile } = useLayout();
   const typeTreeNodes = React.useMemo(() => {
     if (!op || !op.typeTree) return [];
     return _buildTypeThreadNodes(Object.entries(op.typeTree), typesMap, activeVersion);
@@ -103,17 +255,24 @@ export function Docs({ op, activeVersion, typesMap = {} }: DocsProps) {
     if (typeTreeNodes.length > 0) items.push({ id: "parameters", title: "Parameters", level: 2 });
     if (op.syntax) items.push({ id: "syntax", title: "Syntax", level: 2 });
     if (op.examples && op.examples.length > 0) items.push({ id: "examples", title: "Examples", level: 2 });
+    if (_buildResourceCards(op.tests, op.githubUrl, isMobile).length > 0) {
+      items.push({ id: "resources", title: "Resources", level: 2 });
+    }
     return items;
-  }, [op, displayedSignature, typeTreeNodes]);
+  }, [op, displayedSignature, typeTreeNodes, isMobile]);
 
   if (!op) {
     return (
       <ArticleCanvas showToc={false}>
-        <div className="h-full flex flex-col items-center justify-center text-center gap-4 py-20 select-none">
-          <span className="text-4xl">🔎</span>
-          <h1 className="text-xl text-white font-medium uppercase font-outfit">Operation Not Found</h1>
-          <p className="text-xs text-[#5c5c5c]">
-            Please select a valid DataFrame or ColumnExpression operation from the left sidebar explorer.
+        <div className="h-full flex flex-col items-center justify-center text-center gap-2.5 py-24 select-none">
+          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-500">
+            API Reference
+          </span>
+          <h1 className="text-lg font-medium text-zinc-100 tracking-tight font-outfit">
+            Operation Not Found
+          </h1>
+          <p className="text-xs text-zinc-500 max-w-xs leading-relaxed">
+            Select an operation from the explorer to view its documentation.
           </p>
         </div>
       </ArticleCanvas>
@@ -233,18 +392,14 @@ export function Docs({ op, activeVersion, typesMap = {} }: DocsProps) {
           <h2 className="text-xs font-semibold tracking-widest text-[#ffffff] uppercase font-outfit">
             Examples
           </h2>
-          {op.examples.map((ex: any, exIdx: number) => {
-            const steps = Array.isArray(ex) ? ex : [ex];
-            const combined = steps
-              .map((step: any) => {
-                if (typeof step !== "object" || step === null) return String(step);
-                return step.output ? `${step.code}\n/*\n${step.output}\n*/` : step.code;
-              })
-              .join("\n\n");
-            return <CodeBlock key={exIdx} code={combined} format={false} className="text-[#dcdcdc] whitespace-pre" />;
-          })}
+          {op.examples.map((ex: any, exIdx: number) => (
+            <ExampleCodeBlock key={exIdx} example={ex} />
+          ))}
         </section>
       )}
+
+      {/* Resources: tests, benchmarks, source, notebook */}
+      <ResourcesSection tests={op.tests} githubUrl={op.githubUrl} isMobile={isMobile} />
     </ArticleCanvas>
   );
 }
