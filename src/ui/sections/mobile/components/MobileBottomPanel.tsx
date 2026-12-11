@@ -51,6 +51,16 @@ export function MobileBottomPanel({
     }
   }, [isOpen, selectedItemKey]);
 
+  const isScrolledDown = React.useCallback((target: EventTarget | null): boolean => {
+    const boundary = contentScrollRef.current;
+    let node = target as HTMLElement | null;
+    while (node && node !== boundary?.parentElement) {
+      if (node.scrollTop > 0) return true;
+      node = node.parentElement;
+    }
+    return false;
+  }, []);
+
   // Prevent browser native scroll/pull-to-refresh from cancelling pointer drag when pulling down at scrollTop === 0
   React.useEffect(() => {
     const el = contentScrollRef.current;
@@ -59,7 +69,7 @@ export function MobileBottomPanel({
     let startY: number | null = null;
 
     const onTouchStart = (e: TouchEvent) => {
-      if (el.scrollTop <= 0 && e.touches.length === 1) {
+      if (!isScrolledDown(e.target) && e.touches.length === 1) {
         startY = e.touches[0].clientY;
       } else {
         startY = null;
@@ -68,7 +78,7 @@ export function MobileBottomPanel({
 
     const onTouchMove = (e: TouchEvent) => {
       if (startY === null || e.touches.length !== 1) return;
-      if (el.scrollTop > 0) {
+      if (isScrolledDown(e.target)) {
         startY = null;
         return;
       }
@@ -89,7 +99,7 @@ export function MobileBottomPanel({
       el.removeEventListener("touchmove", onTouchMove);
       el.removeEventListener("touchend", onTouchEnd);
     };
-  }, [isOpen]);
+  }, [isOpen, isScrolledDown]);
 
   if (!isOpen) return null;
 
@@ -226,8 +236,7 @@ export function MobileBottomPanel({
         <div
           ref={contentScrollRef}
           onPointerDown={(e) => {
-            const el = contentScrollRef.current;
-            if (!el || el.scrollTop > 0) {
+            if (isScrolledDown(e.target)) {
               e.stopPropagation();
             }
           }}

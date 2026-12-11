@@ -132,18 +132,15 @@ export function MobileLayout({
         onProgress={setPanelProgress}
         collapsedSummary={
           activeDocOp ? (
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-8 h-8 rounded bg-[#141414] border border-white/10 flex items-center justify-center shrink-0">
-                <span className="text-[10px] font-mono font-bold text-indigo-400">fn</span>
-              </div>
-              <div className="flex flex-col min-w-0">
-                <span className="text-[13px] font-semibold text-white truncate font-sans">
-                  {activeDocOp.callExpression || activeDocOp.name}
+            <div className="flex flex-col min-w-0 pr-2">
+              <span className="text-[14px] font-semibold text-white truncate font-sans">
+                {activeDocOp.callExpression || activeDocOp.name}
+              </span>
+              {activeDocOp.desc && (
+                <span className="text-[11px] text-text-dim truncate">
+                  {activeDocOp.desc}
                 </span>
-                <span className="text-[10px] font-outfit uppercase tracking-wider text-text-dim truncate">
-                  {activeDocOp.category || "Operation"}
-                </span>
-              </div>
+              )}
             </div>
           ) : null
         }
