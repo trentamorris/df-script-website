@@ -31,6 +31,7 @@ export function MobileLayout({
   const [activeDocOp, setActiveDocOp] = React.useState<OperationItem | undefined>(undefined);
   // Panel expansion progress from 0 (condensed at bottom) to 1 (full screen expanded)
   const [panelProgress, setPanelProgress] = React.useState<number>(0);
+  const [isPanelDragging, setIsPanelDragging] = React.useState<boolean>(false);
 
   // When routed directly to a /docs/... URL, auto-set activeDocOp
   React.useEffect(() => {
@@ -70,7 +71,7 @@ export function MobileLayout({
       </div>
 
       {/* Mobile Top Header */}
-      <MobileHeader activeVersion={activeVersion} />
+      <MobileHeader activeVersion={activeVersion} transparent={isHomePage} />
 
       {/* Main View Area: unified container accounting for bottom nav and condensed minibar via --mobile-content-pb */}
       <div
@@ -130,6 +131,7 @@ export function MobileLayout({
           setPanelProgress(0);
         }}
         onProgress={setPanelProgress}
+        onDraggingChange={setIsPanelDragging}
         collapsedSummary={
           activeDocOp ? (
             <div className="flex flex-col min-w-0 pr-2">
@@ -151,6 +153,7 @@ export function MobileLayout({
       {/* Bottom Bar Navigation: translates out of screen opposite the expansion percentage */}
       <MobileBottomNav
         currentPath={path}
+        className={isPanelDragging ? "transition-none" : "transition-transform duration-300 ease-[var(--mobile-panel-easing)]"}
         style={{
           transform: `translateY(${activeDocOp ? panelProgress * 100 : 0}%)`,
           pointerEvents: panelProgress >= 0.9 ? "none" : "auto",

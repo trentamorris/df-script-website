@@ -401,7 +401,7 @@ export function ArticleCanvas({
       {
         root: container,
         rootMargin: "0px 0px -32px 0px",
-        threshold: 0.05,
+        threshold: 0,
       }
     );
 
@@ -448,18 +448,18 @@ export function ArticleCanvas({
     <main className={`${styles.articleCanvasRoot} @container flex-1 w-full flex flex-col h-full bg-[#060606] min-w-0 select-text overflow-hidden relative`}>
       {/* Subtle Top and Bottom Scroll Edge Fades */}
       <div
-        className={`pointer-events-none absolute top-0 left-0 right-0 h-5 bg-gradient-to-b from-[#060606] to-transparent z-20 transition-opacity duration-300 ${scrollEdgeState.showTopShadow ? "opacity-100" : "opacity-0"
+        className={`pointer-events-none absolute -top-px left-0 right-0 h-16 fade-edge-top z-20 transition-opacity duration-300 ${scrollEdgeState.showTopShadow ? "opacity-100" : "opacity-0"
           }`}
       />
       <div
-        className={`pointer-events-none absolute bottom-0 left-0 right-0 h-6 bg-gradient-to-t from-[#060606] to-transparent z-20 transition-opacity duration-300 ${scrollEdgeState.showBottomShadow ? "opacity-100" : "opacity-0"
+        className={`pointer-events-none absolute bottom-0 left-0 right-0 h-20 md:h-6 fade-edge-bottom z-20 transition-opacity duration-300 ${scrollEdgeState.showBottomShadow ? "opacity-100" : "opacity-0"
           }`}
       />
 
       {/* Main Scrollable Container */}
       <div
         ref={contentContainerRef}
-        className={`flex-1 w-full overflow-y-auto pt-0 pb-8 px-6 @3xl:px-10 @5xl:px-14 scroll-smooth ${className}`}
+        className={`flex-1 w-full overflow-y-auto pt-0 ${hasSections ? "pb-28 @5xl:pb-8" : "pb-8"} px-6 @3xl:px-10 @5xl:px-14 scroll-smooth ${className}`}
       >
         <div
           className={
@@ -667,17 +667,17 @@ export function ArticleCanvas({
         </div>
       </div>
 
-      {/* Floating Bottom TOC Pill for narrow containers (< @3xl) */}
+      {/* Floating Bottom Fade Edge Mask & TOC Pill for narrow containers (< @5xl) */}
       {hasSections && (
         <div
-          className={`${styles.articleMobilePill} absolute bottom-4 md:bottom-6 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center transition-[bottom] duration-300 ease-[var(--mobile-panel-easing,ease)]`}
+          className={`${styles.articleMobilePill} pointer-events-none absolute bottom-0 left-0 right-0 z-40 h-28 pb-5 md:pb-6 flex flex-col items-center justify-end fade-edge-bottom transition-[bottom] duration-300 ease-[var(--mobile-panel-easing,ease)]`}
         >
           {/* Main Floating Pill Trigger */}
           <button
             ref={mobileTriggerRef}
             type="button"
             onClick={toggleMobileMenu}
-            className="flex items-center gap-2.5 px-6 py-3 bg-white hover:bg-zinc-200 text-black rounded-full text-[13px] font-semibold tracking-wide transition-all duration-200 cursor-pointer active:scale-95 select-none"
+            className="pointer-events-auto flex items-center gap-2.5 px-6 py-3 bg-white hover:bg-zinc-200 text-black rounded-full text-[13px] font-semibold tracking-wide transition-all duration-200 cursor-pointer active:scale-95 select-none"
             aria-expanded={isMobileMenuOpen}
             aria-label="Table of contents outline"
           >

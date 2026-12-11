@@ -15,6 +15,8 @@ export interface MobileBottomPanelProps {
   collapsedSummary?: React.ReactNode;
   /** Callback with progress from 0 (condensed/closed) to 1 (full screen expanded) */
   onProgress?: (progress: number) => void;
+  /** Callback when drag state changes */
+  onDraggingChange?: (isDragging: boolean) => void;
   /** Key/identifier of the selected item to trigger re-expansion on new selections */
   selectedItemKey?: string;
   /** Expanded main view rendered inside the full sheet */
@@ -26,6 +28,7 @@ export function MobileBottomPanel({
   onClose,
   collapsedSummary,
   onProgress,
+  onDraggingChange,
   selectedItemKey,
   children,
 }: MobileBottomPanelProps) {
@@ -45,6 +48,7 @@ export function MobileBottomPanel({
       setPanelHeight(Math.max(300, fullHeight));
       setIsCondensed(false);
       setIsDragging(false);
+      onDraggingChange?.(false);
       onProgress?.(1);
     } else {
       onProgress?.(0);
@@ -126,6 +130,7 @@ export function MobileBottomPanel({
         snapPoints={[miniBarHeight, fullScreenHeight]}
         onPointerDown={() => {
           setIsDragging(true);
+          onDraggingChange?.(true);
         }}
         onPointerMove={(data: Parameters<DraggableSectionOnPointerMove>[0]) => {
           setPanelHeight(data.px);
@@ -135,6 +140,7 @@ export function MobileBottomPanel({
         }}
         onPointerUp={(data: Parameters<DraggableSectionOnPointerUp>[0]) => {
           setIsDragging(false);
+          onDraggingChange?.(false);
           const targetHeight = data.snap?.px ?? data.px;
           setPanelHeight(targetHeight);
           const finalProgress = Math.min(1, Math.max(0, (targetHeight - miniBarHeight) / travelRange));

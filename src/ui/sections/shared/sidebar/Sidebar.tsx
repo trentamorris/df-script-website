@@ -387,12 +387,10 @@ export function Sidebar({
           </div>
         </div>
 
-        {/* Bottom Fade Gradient */}
+        {/* Bottom Fade Gradient (desktop only) */}
         <div
-          className="absolute bottom-0 left-0 right-[16px] h-10 pointer-events-none z-10"
-          style={{
-            background: `linear-gradient(to top, ${effectiveBgColor} 0%, ${effectiveBgColor}cc 60%, transparent 100%)`
-          }}
+          className="hidden md:block absolute bottom-0 left-0 right-[16px] h-10 pointer-events-none z-10 fade-edge-bottom"
+          style={{ "--fade-edge-color": effectiveBgColor } as React.CSSProperties}
         />
       </div>
     </div>

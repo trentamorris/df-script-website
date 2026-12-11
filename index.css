@@ -305,3 +305,24 @@ body {
   scrollbar-gutter: stable;
   scrollbar-color: transparent transparent !important;
 }
+
+/* Reusable top & bottom fade-edge masks (default to --pitch / #060606, override via --fade-edge-color) */
+@utility fade-edge-top {
+  background: linear-gradient(
+    to bottom,
+    var(--fade-edge-color, var(--pitch)) 0%,
+    color-mix(in srgb, var(--fade-edge-color, var(--pitch)) 88%, transparent) 30%,
+    color-mix(in srgb, var(--fade-edge-color, var(--pitch)) 48%, transparent) 65%,
+    transparent 100%
+  );
+}
+
+@utility fade-edge-bottom {
+  background: linear-gradient(
+    to top,
+    var(--fade-edge-color, var(--pitch)) 0%,
+    var(--fade-edge-color, var(--pitch)) 25%,
+    color-mix(in srgb, var(--fade-edge-color, var(--pitch)) 85%, transparent) 60%,
+    transparent 100%
+  );
+}
