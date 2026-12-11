@@ -3,6 +3,8 @@ import { Footer } from "../../sections/shared/footer/Footer";
 import { parseMarkdownSections, extractDomSections } from "./utils";
 import { PanelNavigation } from "../panel-navigation";
 import type { NavigationPanelItem } from "../panel-navigation";
+import { VirtualContainer } from "../virtual-container";
+import type { VirtualContainerHandle } from "../virtual-container";
 import { useLayout } from "../../../hooks/useLayout";
 import styles from "./articleCanvas.module.css";
 import type { ArticleCanvasProps, ArticleNavSection } from "./types";
@@ -25,6 +27,7 @@ export function ArticleCanvas({
   contentContainerRef: externalContainerRef,
   animateOnScroll = true,
   showTocIndicator = true,
+  virtualize = false,
   className = "",
 }: ArticleCanvasProps) {
   const { isMobile } = useLayout();
@@ -50,14 +53,82 @@ export function ArticleCanvas({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState<boolean>(false);
 
   const mobileTriggerRef = React.useRef<HTMLButtonElement>(null);
+  const virtualRef = React.useRef<VirtualContainerHandle>(null);
 
-  // Parse markdown if provided
-  const { html, sections: parsedSections } = React.useMemo(() => {
-    if (!markdown) {
-      return { html: "", sections: [] };
+  interface MarkdownChunk {
+    id: string;
+    sectionId: string;
+    markdown: string;
+  }
+
+  function _splitMarkdownChunks(markdown: string): {
+    chunks: MarkdownChunk[];
+    sections: ArticleNavSection[];
+  } {
+    const lines = markdown.split("\n");
+    const chunks: MarkdownChunk[] = [];
+    const sections: ArticleNavSection[] = [];
+    let currentLines: string[] = [];
+    let currentId = "section-0";
+    let currentSectionId = "";
+
+    const flush = () => {
+      if (currentLines.length > 0) {
+        chunks.push({
+          id: currentId,
+          sectionId: currentSectionId || sections[0]?.id || currentId,
+          markdown: currentLines.join("\n"),
+        });
+        currentLines = [];
+      }
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const match = /^(#{2,4})\s+(.+)$/.exec(line);
+      if (match) {
+        flush();
+        const level = match[1].length;
+        const title = match[2].trim();
+        const id = `sec-${chunks.length}-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+        currentId = id;
+        if (level <= 3) {
+          currentSectionId = id;
+          sections.push({ id, title, level });
+        }
+      }
+      currentLines.push(line);
     }
-    return parseMarkdownSections(markdown);
+    flush();
+
+    return { chunks, sections };
+  }
+
+  const chunkHtmlCacheRef = React.useRef<Map<string, string>>(new Map());
+  React.useEffect(() => {
+    chunkHtmlCacheRef.current.clear();
   }, [markdown]);
+
+  const getChunkHtml = React.useCallback((chunk: MarkdownChunk) => {
+    const cached = chunkHtmlCacheRef.current.get(chunk.id);
+    if (cached !== undefined) return cached;
+    const parsed = parseMarkdownSections(chunk.markdown).html;
+    chunkHtmlCacheRef.current.set(chunk.id, parsed);
+    return parsed;
+  }, []);
+
+  // Parse markdown if provided (or split into virtualized chunks when virtualize=true)
+  const { html, chunks, sections: parsedSections } = React.useMemo(() => {
+    if (!markdown) {
+      return { html: "", chunks: [] as MarkdownChunk[], sections: [] as ArticleNavSection[] };
+    }
+    if (virtualize) {
+      const { chunks: c, sections: s } = _splitMarkdownChunks(markdown);
+      return { html: "", chunks: c, sections: s };
+    }
+    const parsed = parseMarkdownSections(markdown);
+    return { html: parsed.html, chunks: [] as MarkdownChunk[], sections: parsed.sections };
+  }, [markdown, virtualize]);
 
   // Auto-discover sections from rendered JSX children if neither customSections nor markdown is provided
   React.useEffect(() => {
@@ -351,6 +422,15 @@ export function ArticleCanvas({
     const container = contentContainerRef.current;
     if (!container) return;
     const targetEl = container.querySelector(`#${CSS.escape(id)}`);
+    if (virtualize) {
+      const idx = chunks.findIndex((c) => c.id === id);
+      if (idx !== -1) {
+        virtualRef.current?.scrollToIndex(idx);
+        setActiveSectionId(id);
+        closeMobileMenu();
+        return;
+      }
+    }
     if (targetEl) {
       const containerRect = container.getBoundingClientRect();
       const targetRect = targetEl.getBoundingClientRect();
@@ -550,7 +630,29 @@ export function ArticleCanvas({
             )}
 
             {/* Markdown Content */}
-            {html && !isLoading && (
+            {!isLoading && virtualize && chunks.length > 0 && (
+              <VirtualContainer
+                items={chunks}
+                getKey={(chunk) => chunk.id}
+                scrollContainerRef={contentContainerRef}
+                virtualRef={virtualRef}
+                onActiveIndexChange={(idx) => {
+                  const secId = chunks[idx]?.sectionId;
+                  if (secId) setActiveSectionId(secId);
+                }}
+                className="flex flex-col"
+                renderItem={(chunk) => (
+                  <div
+                    className="pb-4 flex flex-col gap-4 text-text-muted leading-relaxed [&_h1]:text-2xl [&_h1]:font-semibold [&_h1]:text-white [&_h1]:font-outfit [&_h1]:mt-4 [&_h1]:scroll-mt-6 [&_h1]:w-fit [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-white [&_h2]:font-outfit [&_h2]:mt-8 [&_h2]:scroll-mt-6 [&_h2]:w-fit [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-white [&_h3]:font-outfit [&_h3]:mt-6 [&_h3]:scroll-mt-6 [&_h3]:w-fit [&_p]:mb-2 [&_p_strong]:text-white [&_p_code]:font-mono [&_p_code]:text-[12px] [&_p_code]:text-zinc-200 [&_p_code]:bg-[#141414] [&_p_code]:px-1.5 [&_p_code]:py-0.5 [&_p_code]:rounded [&_p_code]:break-all [&_pre]:bg-surface [&_pre]:p-4 [&_pre]:rounded-xl [&_pre]:overflow-x-auto [&_pre_code]:font-mono [&_pre_code]:text-[12px] [&_pre_code]:leading-[1.25] [&_pre_code]:tracking-normal [&_pre_code]:whitespace-pre [&_code]:font-mono [&_code]:text-[12px] [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:flex [&_ul]:flex-col [&_ul]:gap-1.5 [&_li]:text-text-muted [&_li_strong]:text-white [&_li_code]:font-mono [&_li_code]:text-[12px] [&_li_code]:text-zinc-200 [&_li_code]:bg-[#141414] [&_li_code]:px-1.5 [&_li_code]:py-0.5 [&_li_code]:rounded [&_table]:w-full [&_table]:border-collapse [&_table]:my-4 [&_thead]:hidden [&_thead]:md:table-header-group [&_thead_tr]:border-b [&_thead_tr]:border-white/[0.08] [&_tbody]:block [&_tbody]:md:table-row-group [&_tbody_tr]:border-b [&_tbody_tr]:border-white/[0.04] [&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-[#060606] [&_th]:py-3.5 [&_th]:px-4 [&_th]:text-left [&_th]:text-white [&_th]:text-xs [&_th]:font-semibold [&_th:first-child]:md:w-[38%] [&_tr]:flex [&_tr]:flex-col [&_tr]:py-3 [&_tr]:md:table-row [&_tr]:md:py-0 [&_tr]:transition-colors [&_tr]:hover:bg-white/[0.02] [&_td]:block [&_td]:p-0 [&_td]:md:table-cell [&_td]:md:py-3.5 [&_td]:md:px-4 [&_td]:text-xs [&_td]:leading-relaxed [&_td:first-child]:font-mono [&_td:first-child]:text-[13px] [&_td:first-child]:font-semibold [&_td:first-child]:text-white [&_td:first-child]:mb-1 [&_td:first-child]:md:mb-0 [&_td:first-child]:md:text-zinc-100 [&_td:first-child]:md:whitespace-nowrap [&_td:last-child]:font-sans [&_td:last-child]:text-text-muted [&_td:last-child]:text-xs [&_hr]:hidden [&_a]:text-white [&_a]:underline"
+                    dangerouslySetInnerHTML={{
+                      __html: getChunkHtml(chunk),
+                    }}
+                  />
+                )}
+              />
+            )}
+
+            {html && !isLoading && !virtualize && (
               <div
                 className="flex flex-col gap-4 text-text-muted leading-relaxed [&_h1]:text-2xl [&_h1]:font-semibold [&_h1]:text-white [&_h1]:font-outfit [&_h1]:mt-4 [&_h1]:scroll-mt-6 [&_h1]:w-fit [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-white [&_h2]:font-outfit [&_h2]:mt-8 [&_h2]:scroll-mt-6 [&_h2]:w-fit [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-white [&_h3]:font-outfit [&_h3]:mt-6 [&_h3]:scroll-mt-6 [&_h3]:w-fit [&_p]:mb-2 [&_p_strong]:text-white [&_p_code]:font-mono [&_p_code]:text-[12px] [&_p_code]:text-zinc-200 [&_p_code]:bg-[#141414] [&_p_code]:px-1.5 [&_p_code]:py-0.5 [&_p_code]:rounded [&_p_code]:break-all [&_pre]:bg-surface [&_pre]:p-4 [&_pre]:rounded-xl [&_pre]:overflow-x-auto [&_pre_code]:font-mono [&_pre_code]:text-[12px] [&_pre_code]:leading-[1.25] [&_pre_code]:tracking-normal [&_pre_code]:whitespace-pre [&_code]:font-mono [&_code]:text-[12px] [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:flex [&_ul]:flex-col [&_ul]:gap-1.5 [&_li]:text-text-muted [&_li_strong]:text-white [&_li_code]:font-mono [&_li_code]:text-[12px] [&_li_code]:text-zinc-200 [&_li_code]:bg-[#141414] [&_li_code]:px-1.5 [&_li_code]:py-0.5 [&_li_code]:rounded [&_table]:w-full [&_table]:border-collapse [&_table]:my-4 [&_thead]:hidden [&_thead]:md:table-header-group [&_thead_tr]:border-b [&_thead_tr]:border-white/[0.08] [&_tbody]:block [&_tbody]:md:table-row-group [&_tbody_tr]:border-b [&_tbody_tr]:border-white/[0.04] [&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-[#060606] [&_th]:py-3.5 [&_th]:px-4 [&_th]:text-left [&_th]:text-white [&_th]:text-xs [&_th]:font-semibold [&_th:first-child]:md:w-[38%] [&_tr]:flex [&_tr]:flex-col [&_tr]:py-3 [&_tr]:md:table-row [&_tr]:md:py-0 [&_tr]:transition-colors [&_tr]:hover:bg-white/[0.02] [&_td]:block [&_td]:p-0 [&_td]:md:table-cell [&_td]:md:py-3.5 [&_td]:md:px-4 [&_td]:text-xs [&_td]:leading-relaxed [&_td:first-child]:font-mono [&_td:first-child]:text-[13px] [&_td:first-child]:font-semibold [&_td:first-child]:text-white [&_td:first-child]:mb-1 [&_td:first-child]:md:mb-0 [&_td:first-child]:md:text-zinc-100 [&_td:first-child]:md:whitespace-nowrap [&_td:last-child]:font-sans [&_td:last-child]:text-text-muted [&_td:last-child]:text-xs [&_hr]:hidden [&_a]:text-white [&_a]:underline"
                 dangerouslySetInnerHTML={{ __html: html }}

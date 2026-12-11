@@ -254,7 +254,18 @@ export function Docs({ op, activeVersion, typesMap = {} }: DocsProps) {
     if (displayedSignature) items.push({ id: "signature", title: "Signature", level: 2 });
     if (typeTreeNodes.length > 0) items.push({ id: "parameters", title: "Parameters", level: 2 });
     if (op.syntax) items.push({ id: "syntax", title: "Syntax", level: 2 });
-    if (op.examples && op.examples.length > 0) items.push({ id: "examples", title: "Examples", level: 2 });
+    if (op.examples && op.examples.length > 0) {
+      items.push({ id: "examples", title: "Examples", level: 2 });
+      if (op.examples.length > 1) {
+        op.examples.forEach((ex: any, exIdx: number) => {
+          items.push({
+            id: `example-${exIdx}`,
+            title: ex.title || `Example ${exIdx + 1}`,
+            level: 3
+          });
+        });
+      }
+    }
     if (_buildResourceCards(op.tests, op.githubUrl, isMobile).length > 0) {
       items.push({ id: "resources", title: "Resources", level: 2 });
     }
@@ -393,7 +404,9 @@ export function Docs({ op, activeVersion, typesMap = {} }: DocsProps) {
             Examples
           </h2>
           {op.examples.map((ex: any, exIdx: number) => (
-            <ExampleCodeBlock key={exIdx} example={ex} />
+            <div key={exIdx} id={`example-${exIdx}`} className="scroll-mt-6">
+              <ExampleCodeBlock example={ex} />
+            </div>
           ))}
         </section>
       )}

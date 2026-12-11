@@ -31,6 +31,8 @@ export interface ArticleCanvasProps {
   animateOnScroll?: boolean;
   /** Show the sliding indicator along the desktop TOC track. Defaults to true. */
   showTocIndicator?: boolean;
+  /** Virtualize large markdown documents by only parsing/mounting sections near the viewport. Defaults to false. */
+  virtualize?: boolean;
   /** Optional class name */
   className?: string;
 }

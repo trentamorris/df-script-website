@@ -60,7 +60,7 @@ export function Sidebar({
 
   // Create DataFrame from the list of operations for dogfooding!
   const df = React.useMemo(() => {
-    return operationsIndex.length > 0 ? $df.data(operationsIndex) : null;
+    return operationsIndex.length > 0 ? $df.dataFrame(operationsIndex) : null;
   }, [operationsIndex]);
 
   const allAvailableCategories: string[] = React.useMemo(() => {
@@ -366,7 +366,7 @@ export function Sidebar({
                               </div>
                               <span className="w-5 h-5 flex items-center justify-center shrink-0">
                                 <ChevronRight
-                                    sx={{ fontSize: { xs: 20, md: 18 }, stroke: "currentColor", strokeWidth: 1.2 }}
+                                  sx={{ fontSize: { xs: 20, md: 18 }, stroke: "currentColor", strokeWidth: 1.2 }}
                                   className={`transition-all shrink-0 ${isCurrent
                                     ? "text-white opacity-100"
                                     : isMobile

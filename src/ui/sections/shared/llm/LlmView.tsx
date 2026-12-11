@@ -12,6 +12,7 @@ export function LlmView({ path }: LlmViewProps) {
   const [activeTab, setActiveTab] = React.useState<LlmFileTab>(initialTab);
   const [content, setContent] = React.useState<string>("");
   const [isLoading, setIsLoading] = React.useState<boolean>(true);
+  const [copied, setCopied] = React.useState<boolean>(false);
 
   // Sync state if path changes externally
   React.useEffect(() => {
@@ -48,8 +49,19 @@ export function LlmView({ path }: LlmViewProps) {
       });
   }, [activeTab]);
 
+  const handleCopy = async () => {
+    if (!content) return;
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error("Failed to copy:", err);
+    }
+  };
+
   const header = (
-    <div className="sticky top-0 z-30 bg-[#060606]/95 backdrop-blur-md pt-2 -mx-4 px-4 border-b border-white/[0.06] flex items-center justify-between">
+    <div className="sticky top-0 z-30 bg-[#060606]/95 backdrop-blur-md pt-2 -mx-4 px-4 border-b border-white/[0.06] flex items-center justify-between gap-3">
       <TabShelf<LlmFileTab>
         activeValue={activeTab}
         onChange={handleTabChange}
@@ -58,23 +70,28 @@ export function LlmView({ path }: LlmViewProps) {
         <Tab value="llms-full.txt">llms-full.txt</Tab>
       </TabShelf>
 
-      <p className="pb-3 text-[10px] text-zinc-500 uppercase tracking-wider select-none hidden sm:block">
-        {activeTab === "llms.txt" ? "High-Level Overview" : "Complete API Reference"}
-      </p>
+      <div className="flex items-center gap-3 pb-3">
+        <p className="text-[10px] text-zinc-500 uppercase tracking-wider select-none hidden sm:block">
+          {activeTab === "llms.txt" ? "High-Level Overview" : "Complete API Reference"}
+        </p>
+        <button
+          type="button"
+          onClick={handleCopy}
+          disabled={isLoading || !content}
+          className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 border border-white/[0.08] transition-colors disabled:opacity-40 cursor-pointer"
+        >
+          {copied ? "Copied!" : "Copy"}
+        </button>
+      </div>
     </div>
   );
 
   return (
-    <ArticleCanvas showToc={false} headerSlot={header}>
-      {isLoading ? (
-        <div className="py-20 flex items-center justify-center text-xs text-zinc-500">
-          Loading {activeTab}...
-        </div>
-      ) : (
-        <pre className="font-mono text-[12px] leading-relaxed text-zinc-300 bg-surface p-5 rounded-xl overflow-x-auto whitespace-pre-wrap select-text">
-          {content}
-        </pre>
-      )}
-    </ArticleCanvas>
+    <ArticleCanvas
+      markdown={content}
+      isLoading={isLoading}
+      headerSlot={header}
+      virtualize={activeTab === "llms-full.txt"}
+    />
   );
 }
