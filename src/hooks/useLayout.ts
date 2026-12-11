@@ -129,6 +129,11 @@ export function LayoutProvider({ children }: { children: React.ReactNode }) {
     root.setAttribute("data-orientation", orientation);
     root.setAttribute("data-theme", theme);
     root.setAttribute("data-touch", String(isTouch));
+
+    const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute("content", theme === "dark" ? "#121212" : "#ffffff");
+    }
   }, [width, height, defaultScrollbarWidth, device, browser, os, orientation, theme, isTouch]);
 
   const value: LayoutDetails = {
