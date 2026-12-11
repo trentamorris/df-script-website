@@ -132,7 +132,7 @@ export function LayoutProvider({ children }: { children: React.ReactNode }) {
 
     const themeColorMeta = document.querySelector('meta[name="theme-color"]');
     if (themeColorMeta) {
-      themeColorMeta.setAttribute("content", theme === "dark" ? "#121212" : "#ffffff");
+      themeColorMeta.setAttribute("content", "transparent");
     }
   }, [width, height, defaultScrollbarWidth, device, browser, os, orientation, theme, isTouch]);
 

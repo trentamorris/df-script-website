@@ -30,6 +30,7 @@ export function MobileBottomPanel({
   children,
 }: MobileBottomPanelProps) {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
+  const contentScrollRef = React.useRef<HTMLDivElement | null>(null);
   // Panel height in pixels. Initially full height (e.g. window.innerHeight - 56)
   const [panelHeight, setPanelHeight] = React.useState<number>(0);
   const [isCondensed, setIsCondensed] = React.useState(false);
@@ -49,6 +50,46 @@ export function MobileBottomPanel({
       onProgress?.(0);
     }
   }, [isOpen, selectedItemKey]);
+
+  // Prevent browser native scroll/pull-to-refresh from cancelling pointer drag when pulling down at scrollTop === 0
+  React.useEffect(() => {
+    const el = contentScrollRef.current;
+    if (!el || !isOpen) return;
+
+    let startY: number | null = null;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (el.scrollTop <= 0 && e.touches.length === 1) {
+        startY = e.touches[0].clientY;
+      } else {
+        startY = null;
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (startY === null || e.touches.length !== 1) return;
+      if (el.scrollTop > 0) {
+        startY = null;
+        return;
+      }
+      if (e.touches[0].clientY - startY > 0) {
+        e.preventDefault();
+      }
+    };
+
+    const onTouchEnd = () => {
+      startY = null;
+    };
+
+    el.addEventListener("touchstart", onTouchStart, { passive: true });
+    el.addEventListener("touchmove", onTouchMove, { passive: false });
+    el.addEventListener("touchend", onTouchEnd, { passive: true });
+    return () => {
+      el.removeEventListener("touchstart", onTouchStart);
+      el.removeEventListener("touchmove", onTouchMove);
+      el.removeEventListener("touchend", onTouchEnd);
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -94,7 +135,7 @@ export function MobileBottomPanel({
           height: `${panelHeight}px`,
           bottom: `${panelBottomPx}px`,
         }}
-        className={`absolute left-0 right-0 pointer-events-auto flex flex-col shadow-2xl overflow-hidden ${isCondensed && !isDragging ? "bg-[#1D1D1D]" : "bg-[#060606]"
+        className={`absolute left-0 right-0 pointer-events-auto flex flex-col shadow-2xl overflow-hidden ${panelHeight <= miniBarHeight ? "bg-[#1D1D1D]" : "bg-[#060606]"
           } ${isDragging ? "transition-none" : "transition-[height,bottom,background-color] duration-300 ease-[var(--mobile-panel-easing)]"
           }`}
       >
@@ -107,7 +148,7 @@ export function MobileBottomPanel({
               onProgress?.(1);
             }
           }}
-          className={`shrink-0 w-full relative h-14 transition-colors cursor-grab active:cursor-grabbing overflow-hidden ${isCondensed && !isDragging ? "bg-[#1D1D1D] cursor-pointer" : "bg-[#060606]"
+          className={`shrink-0 w-full relative h-14 transition-colors cursor-grab active:cursor-grabbing overflow-hidden ${panelHeight <= miniBarHeight ? "bg-[#1D1D1D] cursor-pointer" : "bg-[#060606]"
             }`}
         >
           {/* Condensed Mini-Bar Header View (only fades in near the very bottom: progress 0.2 -> 0) */}
@@ -183,7 +224,13 @@ export function MobileBottomPanel({
             Fades to 0 rapidly as user starts pulling down (progress 1.0 -> 0.7).
             Below 0.7, opacity is 0 (clean blank section during intermediate drag). */}
         <div
-          onPointerDown={(e) => e.stopPropagation()}
+          ref={contentScrollRef}
+          onPointerDown={(e) => {
+            const el = contentScrollRef.current;
+            if (!el || el.scrollTop > 0) {
+              e.stopPropagation();
+            }
+          }}
           style={{
             opacity: progress >= 0.7 ? (progress - 0.7) / 0.3 : 0,
             pointerEvents: progress >= 0.9 ? "auto" : "none",
