@@ -39,7 +39,7 @@ export function MobileBottomNav({
   return (
     <nav
       style={style}
-      className={`fixed bottom-0 left-0 right-0 z-50 h-14 bg-[#1D1D1D]/75 backdrop-blur-md select-none will-change-transform ${className || ""
+      className={`fixed bottom-0 left-0 right-0 z-50 h-14 bg-[#1D1D1D] select-none will-change-transform ${className || ""
         }`}
     >
       <div className="flex items-center justify-around h-full max-w-md mx-auto px-2">

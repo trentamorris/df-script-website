@@ -72,9 +72,10 @@ export function MobileLayout({
       {/* Mobile Top Header */}
       <MobileHeader activeVersion={activeVersion} />
 
-      {/* Main View Area: full-height content extending behind the translucent bottom nav */}
+      {/* Main View Area: unified container accounting for bottom nav and condensed minibar via --mobile-content-pb */}
       <div
-        className={`flex-1 min-h-0 w-full relative z-10 ${isHomePage
+        style={{ paddingBottom: mobileContentPb }}
+        className={`flex-1 min-h-0 w-full relative z-10 transition-[padding-bottom] duration-300 ease-[var(--mobile-panel-easing,ease)] ${isHomePage
           ? "bg-transparent overflow-hidden flex flex-col"
           : isSearchPage
             ? "bg-[#060606] h-full overflow-hidden flex flex-col"
